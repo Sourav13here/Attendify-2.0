@@ -33,7 +33,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import com.example.attendify.ui.theme.CharcoalBlue
+import com.example.attendify.ui.theme.SecondaryColor
 
 
 @Composable
@@ -91,30 +93,55 @@ fun AttendanceStudent(
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-            SubjectInfoCard(subjectName = subjectName, subjectCode = subjectCode)
-            Spacer(modifier = Modifier.height(20.dp))
+        val isLoading by viewModel.isLoading.collectAsState()
 
-            CalendarView(
-                attendanceMap = combinedMap,
-                initialDate = LocalDate.now(),
-                localAttendanceMap = localAttendanceMap,
-                viewmodel = viewModel
-            )
-            Spacer(modifier = Modifier.height(20.dp))
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.height(16.dp))
+                SubjectInfoCard(subjectName = subjectName, subjectCode = subjectCode)
+                Spacer(modifier = Modifier.height(20.dp))
 
-            AttendanceReportCard(
-                totalClasses = totalClasses,
-                attendedClasses = attendedClasses,
-                percentage = percentage,
-                onClick = { showDetailsDialog = true }
-            )
+                CalendarView(
+                    attendanceMap = combinedMap,
+                    initialDate = LocalDate.now(),
+                    localAttendanceMap = localAttendanceMap,
+                    viewmodel = viewModel
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+
+                AttendanceReportCard(
+                    totalClasses = totalClasses,
+                    attendedClasses = attendedClasses,
+                    percentage = percentage,
+                    onClick = { showDetailsDialog = true }
+                )
+            }
+
+            if (isLoading && attendanceMap.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = SecondaryColor)
+                }
+            } else if (isLoading) {
+                // Background update indicator
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = padding.calculateTopPadding())
+                        .height(2.dp),
+                    color = SecondaryColor,
+                    trackColor = Color.Transparent
+                )
+            }
         }
     }
 

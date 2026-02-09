@@ -28,8 +28,10 @@ poiOoxmlVersion = "5.2.3"
 poiVersion = "5.2.3"
 roomCommonJvm = "2.7.1"
 roomRuntimeAndroid = "2.7.1"
+gson = "2.10.1"
 
 [libraries]
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 accompanist-swiperefresh-v0280 = { module = "com.google.accompanist:accompanist-swiperefresh", version.ref = "googleAccompanistSwiperefresh" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNavigationCompose" }

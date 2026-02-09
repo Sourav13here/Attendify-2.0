@@ -115,7 +115,8 @@ fun NavGraph(navController: NavHostController) {
                 subjectCode = subjectCode,
                 branch = branch,
                 semester = semester,
-                studentEmail = studentEmail
+                studentEmail = studentEmail,
+                viewModel = studentDashboardViewModel
             )
 
         }

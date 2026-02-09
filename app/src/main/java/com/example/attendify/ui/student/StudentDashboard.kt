@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -82,8 +83,6 @@ import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
 fun StudentDashboard(navController: NavController, viewModel: StudentDashboardViewModel) {
 
     var showLogOutDialog by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing)
 
 
 
@@ -145,64 +144,83 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
             val student = viewModel.student.value
             val subjectsWithAttendance = viewModel.subjectAttendancePairs.value
             val isLoading by viewModel.isLoading.collectAsState()
+            
+            // Local state to track manual refresh vs automatic background update
+            var isManualRefreshing by remember { mutableStateOf(false) }
+            val swipeRefreshState = rememberSwipeRefreshState(isManualRefreshing)
 
-            if (student != null) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-                ) {
-                    Box(
+            // Reset manual refresh state when loading finishes
+            LaunchedEffect(isLoading) {
+                if (!isLoading) isManualRefreshing = false
+            }
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Subtle background update indicator at the very top (matching Attendance view)
+                // This shows whenever we are loading in the background (auto-fetch)
+                if (isLoading && !isManualRefreshing) {
+                    LinearProgressIndicator(
                         modifier = Modifier
-                            .background(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(SecondaryColor, CharcoalBlue)
-                                )
-                            )
-                            .padding(20.dp)
                             .fillMaxWidth()
+                            .height(2.dp),
+                        color = SecondaryColor,
+                        trackColor = Color.Transparent
+                    )
+                }
+
+                if (student != null) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(SecondaryColor, CharcoalBlue)
+                                    )
+                                )
+                                .padding(20.dp)
+                                .fillMaxWidth()
                         ) {
-                            Surface(
-                                modifier = Modifier.size(54.dp),
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.2f)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Person,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(12.dp),
-                                    tint = Color.White
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Namaste,",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = student.name,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Surface(
+                                    modifier = Modifier.size(54.dp),
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.2f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(12.dp),
+                                        tint = Color.White
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "Namaste,",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = student.name,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                Box(modifier = Modifier.height(100.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = SecondaryColor)
                 }
             }
 
@@ -225,6 +243,7 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
             SwipeRefresh(
                 state = swipeRefreshState,
                 onRefresh = {
+                    isManualRefreshing = true
                     viewModel.fetchStudentData()
                 },
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -232,25 +251,14 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(540.dp) // Adjusted height
+                        .height(540.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(SecondaryColor.copy(alpha = 0.08f)) // Soft greyish-blue
+                        .background(SecondaryColor.copy(alpha = 0.08f))
                         .padding(horizontal = 8.dp, vertical = 12.dp),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     when {
-                        isLoading -> {
-                            CircularProgressIndicator(color = SecondaryColor, modifier = Modifier.align(Alignment.Center))
-                        }
-                        subjectsWithAttendance.isEmpty() -> {
-                            Text(
-                                text = "No subjects added yet.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = TextPrimary.copy(alpha = 0.6f),
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
-                        else -> {
+                        subjectsWithAttendance.isNotEmpty() -> {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -271,6 +279,21 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
                                     )
                                 }
                             }
+                        }
+                        isLoading -> {
+                            // Only show central spinner if we have absolutely NO data (initial load)
+                            CircularProgressIndicator(
+                                color = SecondaryColor,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = "No subjects added yet.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TextPrimary.copy(alpha = 0.6f),
+                                modifier = Modifier.align(Alignment.Center)
+                            )
                         }
                     }
                 }

@@ -54,15 +54,15 @@ fun AttendanceReportCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Assessment, contentDescription = "Attendance Report", tint = SecondaryColor)
                 Spacer(modifier = Modifier.width(12.dp))
-                Text("Attendance Report", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Class Attendance Report", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AttendanceStatItem("Total Classes", totalClasses.toString())
-                AttendanceStatItem("Classes Attended", attendedClasses.toString())
+                AttendanceStatItem("Total", totalClasses.toString())
+                AttendanceStatItem("Attended", attendedClasses.toString())
                 AttendanceStatItem(
-                    "Percentage", "$percentage%",
+                    "percentage", "$percentage%",
                     valueColor = when {
                         percentage >= 75 -> Color(0xFF4CAF50)
                         percentage >= 60 -> Color(0xFFFFA000)
