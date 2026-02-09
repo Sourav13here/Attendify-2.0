@@ -22,12 +22,18 @@ import com.example.attendify.ui.theme.PrimaryVariant
 
 
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+
 @Composable
 fun VerifyFloatingButton(navController: NavController) {
     Box(
-        modifier = Modifier.offset(y=(-10).dp)
+        modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp, end = 16.dp),
         contentAlignment = Alignment.BottomEnd
     ) {
         Box(

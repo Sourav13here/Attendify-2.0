@@ -1,8 +1,12 @@
+package com.example.attendify.ui.verification
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,8 +41,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontStyle
 import com.example.attendify.data.model.UnverifiedCount
+import com.example.attendify.ui.theme.BackgroundColor
+import com.example.attendify.ui.theme.DarkGreen
+import com.example.attendify.ui.theme.PrimaryColor
+import com.example.attendify.ui.theme.SecondaryColor
 import com.example.attendify.ui.theme.SurfaceColor
+import com.example.attendify.ui.theme.TextPrimary
 import com.example.attendify.ui.verification.VerificationViewModel
 import com.example.attendify.utils.Constants
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,79 +60,33 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 internal fun UnverifiedSummary(
     viewModel: VerificationViewModel,
     selectedTab: Int,
+    onBranchClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val studentCounts by viewModel.studentUnverifiedCounts.collectAsState()
     val teacherCounts by viewModel.teacherUnverifiedCounts.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
+        userScrollEnabled = false
     ) {
-        // Header with total counts
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (selectedTab == 0) "UNVERIFIED STUDENTS" else "UNVERIFIED TEACHERS",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+        items(Constants.BRANCHES) { branch ->
+            val branchCount = when (selectedTab) {
+                0 -> studentCounts.filter { it.branch == branch }.sumOf { it.count }
+                else -> teacherCounts.find { it.branch == branch }?.count ?: 0
+            }
+
+            BranchTile(
+                branch = branch,
+                count = branchCount,
+                isLoading = isLoading,
+                isStudent = selectedTab == 0,
+                onClick = { onBranchClick(branch) }
             )
-
-            val totalCount = if (selectedTab == 0) {
-                studentCounts.sumOf { it.count }
-            } else {
-                teacherCounts.sumOf { it.count }
-            }
-
-            if (totalCount > 0) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(style = SpanStyle(textDecoration = TextDecoration.Underline)) {
-                            append("Total: ")
-                        }
-                        append(totalCount.toString())
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Text(
-                    text = if (selectedTab == 0) "All Students Verified ✓" else "All Teachers Verified ✓",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF4CAF50)
-                )
-            }
-        }
-
-        // Grid of branch tiles
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(Constants.BRANCHES) { branch ->
-                val branchCount = when (selectedTab) {
-                    0 -> studentCounts.filter { it.branch == branch }.sumOf { it.count }
-                    else -> teacherCounts.find { it.branch == branch }?.count ?: 0
-                }
-
-                BranchTile(
-                    branch = branch,
-                    count = branchCount,
-                    isLoading = isLoading,
-                    isStudent = selectedTab == 0
-                )
-            }
         }
     }
 }
@@ -132,93 +96,82 @@ private fun BranchTile(
     branch: String,
     count: Int,
     isLoading: Boolean = false,
-    isStudent: Boolean
+    isStudent: Boolean,
+    onClick: () -> Unit
 ) {
     val hasUnverified = count > 0
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 110.dp)
-            .padding(4.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            .height(85.dp)
+            .clickable(enabled = hasUnverified) { onClick() },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(
-            containerColor = SurfaceColor.copy(0.6f)
+            containerColor = if (hasUnverified) Color.White else Color(0xFFE8F5E9)
         ),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, 
+            if (hasUnverified) PrimaryColor.copy(alpha = 0.2f) else DarkGreen.copy(alpha = 0.3f)
+        )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier.weight(0.6f),
-                verticalArrangement = Arrangement.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = branch,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (!isLoading) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (hasUnverified) {
-                            if (isStudent) "To verify" else "To verify"
-                        } else {
-                            if (isStudent) "All students verified" else "All teachers verified"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(top = 4.dp)
+                        text = branch,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
                     )
+                    
+                    if (!isLoading) {
+                        Text(
+                            text = if (hasUnverified) "Pending" else "All Verified",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (hasUnverified) PrimaryColor else DarkGreen,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-            }
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .weight(0.4f)
-                    .height(40.dp)
-            ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = SecondaryColor
                     )
                 } else if (hasUnverified) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(48.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
-                                shape = CircleShape
-                            )
+                            .size(32.dp)
+                            .background(PrimaryColor.copy(alpha = 0.1f), CircleShape)
                     ) {
                         Text(
                             text = count.toString(),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Visible
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PrimaryColor
+                            )
                         )
                     }
                 } else {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Verified",
-                        tint = Color(0xFF4CAF50),
-                        modifier = Modifier.size(48.dp)
+                        tint = DarkGreen,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }

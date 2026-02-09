@@ -121,6 +121,7 @@ fun AttendanceStudent(
     if (showDetailsDialog) {
         AttendanceDetailsDialog(
             combinedMap = combinedMap,
+            localAttendanceMap = localAttendanceMap,
             onDismiss = { showDetailsDialog = false }
         )
     }

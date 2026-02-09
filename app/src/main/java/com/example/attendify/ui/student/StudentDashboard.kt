@@ -1,13 +1,17 @@
 package com.example.attendify.ui.student
 
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +27,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Brush
+import com.example.attendify.ui.theme.PrimaryColor
+import com.example.attendify.ui.theme.PrimaryVariant
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +59,7 @@ import com.example.attendify.ui.verification.components.LogoutConfirmationDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.RectangleShape
@@ -55,6 +74,7 @@ import com.example.attendify.ui.theme.DarkRed
 import com.example.attendify.ui.theme.DarkYellow
 import com.example.attendify.ui.theme.ErrorColor
 import com.example.attendify.ui.theme.SecondaryColor
+import com.example.attendify.ui.theme.TextPrimary
 import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
 
@@ -124,66 +144,133 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
 
             val student = viewModel.student.value
             val subjectsWithAttendance = viewModel.subjectAttendancePairs.value
+            val isLoading by viewModel.isLoading.collectAsState()
 
             if (student != null) {
-                Text(
-                    text = buildAnnotatedString {
-                        append("Welcome, ")
-                        withStyle(style = SpanStyle(fontStyle = FontStyle.Italic)) {
-                            append(student.name)
-                        }
-                    },
+                Card(
                     modifier = Modifier
-                        .padding(8.dp)
-                        .background(Color.White, RoundedCornerShape(8.dp))
-                        .border(2.dp, CharcoalBlue, RectangleShape)
-                        .padding(12.dp),
-                )
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(SecondaryColor, CharcoalBlue)
+                                )
+                            )
+                            .padding(20.dp)
+                            .fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(54.dp),
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.2f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(12.dp),
+                                    tint = Color.White
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Namaste,",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = student.name,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
-                CircularProgressIndicator()
+                Box(modifier = Modifier.height(100.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = SecondaryColor)
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start
+            ) {
+                Text(
+                    text = "Your Attendance",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CharcoalBlue
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             SwipeRefresh(
                 state = swipeRefreshState,
                 onRefresh = {
                     viewModel.fetchStudentData()
-                }
-            )
-
-            {
-
-                LazyColumn(
+                },
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.9f)
-                        .border(1.dp, SecondaryColor, RoundedCornerShape(16.dp)) // Border first
-                        .background(SecondaryColor.copy(0.4f), RoundedCornerShape(16.dp))    // Then background
-                        .padding(top =20.dp,bottom = 20.dp,start = 5.dp,end = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .height(540.dp) // Adjusted height
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(SecondaryColor.copy(alpha = 0.08f)) // Soft greyish-blue
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    if (subjectsWithAttendance.isEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(100.dp))
-                            CircularProgressIndicator()
-                            Spacer(modifier = Modifier.height(100.dp))
+                    when {
+                        isLoading -> {
+                            CircularProgressIndicator(color = SecondaryColor, modifier = Modifier.align(Alignment.Center))
                         }
-                    } else {
-                        items(subjectsWithAttendance) { (subject, percentage) ->
-                            AttendanceCard(
-                                subject = subject.subjectName,
-                                title = subject.subjectCode,
-                                percentage = percentage,
-                                onClick = {
-                                    student?.let {
-                                        navController.navigate(
-                                            "attendance_student/${subject.subjectName}/${subject.subjectCode}/${it.branch}/${it.semester}/${it.email}"
-                                        )
-                                    }
-                                }
+                        subjectsWithAttendance.isEmpty() -> {
+                            Text(
+                                text = "No subjects added yet.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TextPrimary.copy(alpha = 0.6f),
+                                modifier = Modifier.align(Alignment.Center)
                             )
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(subjectsWithAttendance) { (subject, percentage) ->
+                                    AttendanceCard(
+                                        subject = subject.subjectName,
+                                        title = subject.subjectCode,
+                                        percentage = percentage,
+                                        onClick = {
+                                            student?.let {
+                                                navController.navigate(
+                                                    "attendance_student/${subject.subjectName}/${subject.subjectCode}/${it.branch}/${it.semester}/${it.email}"
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -195,43 +282,107 @@ fun StudentDashboard(navController: NavController, viewModel: StudentDashboardVi
 
 @Composable
 fun AttendanceCard(subject: String, title: String, percentage: Int, onClick: () -> Unit) {
-    val color = when {
-        percentage >= 75 -> CorrectColor.copy(0.8f) // Material Green
-        percentage in 40..74 -> DarkYellow.copy(0.8f)// Material Amber
-        percentage in 0..39 -> ErrorColor.copy(0.8f) // Material Red
-        else -> Color.Gray
-
+    val statusColor = when {
+        percentage >= 75 -> CorrectColor
+        percentage in 40..74 -> DarkYellow
+        else -> ErrorColor
     }
 
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp)
-            .border(1.dp, Color.Black, RoundedCornerShape(16.dp))
-            .background(color = Color.White, shape = RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 6.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, SecondaryColor.copy(alpha = 0.1f))
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = subject, fontWeight = FontWeight.Bold)
-            Text(text = title, fontSize = 14.sp)
-        }
-
-        Box(
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .background(color, shape = RoundedCornerShape(20.dp)),
-
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "$percentage%",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodySmall
+            // Leading Initials
+            Surface(
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = SecondaryColor.copy(alpha = 0.1f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    val initials = subject.split(" ")
+                        .filter { it.isNotBlank() }
+                        .take(2)
+                        .map { it.first().uppercase() }
+                        .joinToString("")
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = SecondaryColor
+                    )
+                }
+            }
+
+            // Info Column
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = subject,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CharcoalBlue.copy(alpha = 0.6f),
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Attendance Progress
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(48.dp)
+            ) {
+                CircularProgressIndicator(
+                    progress = 1f,
+                    modifier = Modifier.fillMaxSize(),
+                    color = statusColor.copy(alpha = 0.1f),
+                    strokeWidth = 4.dp,
+                    strokeCap = StrokeCap.Round
+                )
+                CircularProgressIndicator(
+                    progress = percentage.toFloat() / 100f,
+                    modifier = Modifier.fillMaxSize(),
+                    color = statusColor,
+                    strokeWidth = 4.dp,
+                    strokeCap = StrokeCap.Round
+                )
+                Text(
+                    text = "$percentage%",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = TextPrimary.copy(alpha = 0.3f)
             )
         }
     }
-
 }

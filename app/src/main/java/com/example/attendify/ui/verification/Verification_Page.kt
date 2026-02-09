@@ -1,6 +1,5 @@
 package com.example.attendify.ui.verification
 
-import UnverifiedSummary
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -32,9 +31,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,8 +44,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,8 +59,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -67,15 +75,23 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.example.attendify.common.composable.AppScaffold
 import com.example.attendify.common.composable.CustomButton
 import com.example.attendify.data.model.Student
 import com.example.attendify.data.model.Teacher
 import com.example.attendify.navigation.NavRoutes
+import com.example.attendify.ui.theme.BackgroundColor
+import com.example.attendify.ui.theme.ErrorColor
 import com.example.attendify.ui.theme.GrayLight
+import com.example.attendify.ui.theme.PrimaryColor
 import com.example.attendify.ui.theme.PrimaryVariant
+import com.example.attendify.ui.theme.SecondaryColor
 import com.example.attendify.ui.theme.SurfaceColor
+import com.example.attendify.ui.theme.TextPrimary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlin.math.roundToInt
 
@@ -87,6 +103,8 @@ fun Verification_Page(navController: NavController, viewModel: VerificationViewM
     var selectedTab by remember { mutableStateOf(0) } // 0 for students, 1 for teachers
     var selectedBranch by remember { mutableStateOf("Select Branch") }
     var selectedSemester by remember { mutableStateOf("Select Semester") }
+    var showOverlay by remember { mutableStateOf(false) }
+    var overlayBranch by remember { mutableStateOf("") }
     val isLoading by viewModel.isLoading.collectAsState()
 
     val branches = listOf("CSE", "ETE", "ME", "CE")
@@ -110,15 +128,10 @@ fun Verification_Page(navController: NavController, viewModel: VerificationViewM
         println("Students: ${students.size} Teachers: ${teachers.size}")
     }
 
-    val tabWidthPx = with(LocalDensity.current) { 120.dp.toPx() }
-    val maxOffsetPx = tabWidthPx
-    var dragOffsetPx by remember { mutableStateOf(0f) }
+    // Updated for the new 300dp wide switcher (300 - 4 - 4 = 292 / 2 = 146)
+    val tabWidthPx = with(LocalDensity.current) { 146.dp.toPx() }
 
-    // Calculate the target offset based on selectedTab and dragOffset
-    val targetOffsetPx = if (selectedTab == 0) 0f else maxOffsetPx
-    val offsetPx = targetOffsetPx + dragOffsetPx
-
-    // Animate the sliding box offset but account for drag offset separately
+    // Animate the sliding box offset
     val animatedOffsetPx by animateFloatAsState(
         targetValue = if (selectedTab == 0) 0f else tabWidthPx,
         animationSpec = tween(
@@ -140,73 +153,52 @@ fun Verification_Page(navController: NavController, viewModel: VerificationViewM
         contentDescriptionBackButton = "Back button",
         titleTextStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
     ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .background(BackgroundColor)
+                .blur(if (showOverlay) 16.dp else 0.dp)
                 .padding(top = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // SWITCH
-            Box(
+            // Premium Tab Switcher
+            Surface(
                 modifier = Modifier
-                    .width(120.dp * 2)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(PrimaryVariant)
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { dragOffsetPx = 0f },
-                            onDrag = { change, dragAmount ->
-                                dragOffsetPx =
-                                    (dragOffsetPx + dragAmount.x).coerceIn(-tabWidthPx, tabWidthPx)
-                                change.consume()
-                            },
-                            onDragEnd = {
-                                val finalOffset = animatedOffsetPx + dragOffsetPx
-                                val newSelectedTab = if (finalOffset < tabWidthPx / 2f) 0 else 1
-                                onTabSelected(newSelectedTab)
-                                dragOffsetPx = 0f
-                            },
-                            onDragCancel = {
-                                dragOffsetPx = 0f
-                            }
-                        )
-                    }
+                    .width(300.dp)
+                    .height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = SurfaceColor.copy(alpha = 0.4f),
+                shadowElevation = 0.dp
             ) {
-                // Sliding white background that moves (animated + dragged)
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset((animatedOffsetPx + dragOffsetPx).roundToInt(), 0) }
-                        .width(120.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                )
+                Box(modifier = Modifier.padding(4.dp)) {
+                    // Animated backgrounds for selected tab
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
+                            .width(146.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(PrimaryColor)
+                    )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .border(
-                            2.dp, Color.Black,
-                            RoundedCornerShape(20.dp)
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("Students", "Teachers").forEachIndexed { index, label ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clickable { onTabSelected(index) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selectedTab == index) Color.Black else Color.DarkGray.copy(0.6f),
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        listOf("Students", "Teachers").forEachIndexed { index, label ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clickable { onTabSelected(index) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selectedTab == index) Color.White else TextPrimary.copy(alpha = 0.6f),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
                     }
                 }
@@ -214,95 +206,317 @@ fun Verification_Page(navController: NavController, viewModel: VerificationViewM
 
             Spacer(Modifier.height(16.dp))
 
-            // UNVERIFIED DATA SECTION
-            Column(
+            // Main Content Area
+            Card(
                 modifier = Modifier
-                    .background(Color.White)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .border(2.dp, Color.Black, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
                     .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(32.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    // Dropdown area Row to allow clearing selection
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        DropdownSelector(
+                            label = selectedBranch,
+                            items = branches,
+                            onItemSelected = { selectedBranch = it }
+                        )
+                    }
+                    
+                    if (selectedBranch != "Select Branch") {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { 
+                                selectedBranch = "Select Branch"
+                                selectedSemester = "Select Semester" 
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(SecondaryColor.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear Selection",
+                                tint = SecondaryColor
+                            )
+                        }
+                    }
+                }
 
-                DropdownSelector(
-                    label = selectedBranch,
-                    items = branches,
-                    onItemSelected = { selectedBranch = it }
-                )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                if (selectedTab == 0) {
+                if (selectedTab == 0 && selectedBranch != "Select Branch") {
                     DropdownSelector(
                         label = selectedSemester,
                         items = semesters,
                         onItemSelected = { selectedSemester = it }
                     )
-                }else{
-                    Spacer(modifier = Modifier.height(44.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                Spacer(modifier = Modifier.fillMaxHeight(0.2f))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Main content of the verification page
                 when {
                     selectedBranch == "Select Branch" || (selectedTab == 0 && selectedSemester == "Select Semester") -> {
-                        // Show unverified counts grid for both tabs
-                        UnverifiedSummary(
-                            viewModel = viewModel,
-                            selectedTab = selectedTab,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            UnverifiedSummary(
+                                viewModel = viewModel,
+                                selectedTab = selectedTab,
+                                onBranchClick = { branch ->
+                                    overlayBranch = branch
+                                    showOverlay = true
+                                    // Fetch for this branch (all semesters if student)
+                                    viewModel.fetchUnverifiedUsers(
+                                        accountType = if (selectedTab == 0) "student" else "teacher",
+                                        branch = branch,
+                                        semester = "" // fetch all unverified for this branch
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                     (selectedTab == 0 && students.isEmpty()) || (selectedTab == 1 && teachers.isEmpty()) -> {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("No unverified users found here.")
+                            Text(
+                                text = "No unverified users found here.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TextPrimary.copy(alpha = 0.6f)
+                            )
                         }
                     }
                     isLoading -> {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp)
+                            CircularProgressIndicator(color = PrimaryColor, strokeWidth = 3.dp)
                         }
                     }
                     else -> {
-                        LazyColumn(modifier = Modifier.padding(vertical = 6.dp)) {
-                            val list = if (selectedTab == 0) students else teachers
-
-                            items(list) { user ->
-                                when (user) {
-                                    is Student -> {
-                                        UserVerificationItem(
-                                            name = user.name,
-                                            email = user.email,
-                                            rollNumber = user.rollNumber,
-                                            onApprove = {
-                                                viewModel.approveUser(user.uid, "student")
-                                            },
-                                            onReject = {
-                                                viewModel.rejectUser(user.uid, "student")
-                                            }
-                                        )
+                        val list = if (selectedTab == 0) students else teachers
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (list.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = { viewModel.approveAllUsers(if (selectedTab == 0) "student" else "teacher") },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF4CAF50))
+                                    ) {
+                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Approve All", fontWeight = FontWeight.Bold)
                                     }
-                                    is Teacher -> {
-                                        UserVerificationItem(
-                                            name = user.name,
-                                            email = user.email,
-                                            rollNumber = null,
-                                            onApprove = {
-                                                viewModel.approveUser(user.uid, "teacher")
-                                            },
-                                            onReject = {
-                                                viewModel.rejectUser(user.uid, "teacher")
+                                }
+                            }
+                            
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                items(list) { user ->
+                                    when (user) {
+                                        is Student -> {
+                                            UserVerificationItem(
+                                                name = user.name,
+                                                email = user.email,
+                                                rollNumber = user.rollNumber,
+                                                semester = user.semester,
+                                                onApprove = {
+                                                    viewModel.approveUser(user.uid, "student")
+                                                },
+                                                onReject = {
+                                                    viewModel.rejectUser(user.uid, "student")
+                                                }
+                                            )
+                                        }
+                                        is Teacher -> {
+                                            UserVerificationItem(
+                                                name = user.name,
+                                                email = user.email,
+                                                rollNumber = null,
+                                                onApprove = {
+                                                    viewModel.approveUser(user.uid, "teacher")
+                                                },
+                                                onReject = {
+                                                    viewModel.rejectUser(user.uid, "teacher")
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Placed inside the section at the bottom as requested
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CustomButton(
+                        text = "Go to Dashboard",
+                        modifier = Modifier.fillMaxWidth(0.9f),
+                        action = { navController.navigate(NavRoutes.TeacherDashboard.route) }
+                    )
+                }
+            } // Close inner Column (218)
+        } // Close inner Card (209)
+    } // Close outer Column (156)
+} // Close Box (155)
+} // Close AppScaffold (146) lambda
+
+        // The Blurred Overlay Screen
+        if (showOverlay) {
+            val studentsOverlay by viewModel.unverifiedStudents.collectAsState()
+            val teachersOverlay by viewModel.unverifiedTeachers.collectAsState()
+
+            Dialog(
+                onDismissRequest = { showOverlay = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .clickable { showOverlay = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .fillMaxHeight(0.85f)
+                            .clickable(enabled = false) { } // Prevent clicks through to background
+                            .graphicsLayer(clip = true),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Pending Approvals",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = "$overlayBranch - ${if (selectedTab == 0) "Students" else "Teachers"}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = SecondaryColor
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showOverlay = false },
+                                    modifier = Modifier.background(SecondaryColor.copy(alpha = 0.1f), CircleShape)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Close", tint = SecondaryColor)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            if (isLoading) {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = PrimaryColor)
+                                }
+                            } else {
+                                val usersOverlay = if (selectedTab == 0) studentsOverlay else teachersOverlay
+                                if (usersOverlay.isEmpty()) {
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text("No pending requests found.")
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(
+                                            onClick = { viewModel.approveAllUsers(if (selectedTab == 0) "student" else "teacher") },
+                                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF4CAF50))
+                                        ) {
+                                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Approve All", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(bottom = 16.dp)
+                                    ) {
+                                        items(usersOverlay) { user ->
+                                            when (user) {
+                                                is Student -> {
+                                                    UserVerificationItem(
+                                                        name = user.name,
+                                                        email = user.email,
+                                                        rollNumber = user.rollNumber,
+                                                        semester = user.semester,
+                                                        onApprove = {
+                                                            viewModel.approveUser(user.uid, "student")
+                                                        },
+                                                        onReject = {
+                                                            viewModel.rejectUser(user.uid, "student")
+                                                        }
+                                                    )
+                                                }
+                                                is Teacher -> {
+                                                    UserVerificationItem(
+                                                        name = user.name,
+                                                        email = user.email,
+                                                        rollNumber = null,
+                                                        onApprove = {
+                                                            viewModel.approveUser(user.uid, "teacher")
+                                                        },
+                                                        onReject = {
+                                                            viewModel.rejectUser(user.uid, "teacher")
+                                                        }
+                                                    )
+                                                }
                                             }
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -310,23 +524,8 @@ fun Verification_Page(navController: NavController, viewModel: VerificationViewM
                     }
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CustomButton(
-                    text = "DONE",
-                    modifier = Modifier.fillMaxWidth(0.5f),
-                    action = { navController.navigate(NavRoutes.TeacherDashboard.route) }
-                )
-            }
         }
-    }
 }
-
 
 
 @Composable
@@ -336,21 +535,29 @@ fun DropdownSelector(
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier
-        .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFFE0E0E0))
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(BackgroundColor)
+        .border(1.dp, GrayLight, RoundedCornerShape(16.dp))
         .clickable { expanded = true }
-        .padding(horizontal = 12.dp, vertical = 10.dp)) {
+        .padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
+            val isPrompt = label.startsWith("Select")
             Text(
-                text = label, modifier = Modifier.weight(1f), maxLines = 1
+                text = label, 
+                modifier = Modifier.weight(1f), 
+                maxLines = 1,
+                color = if (isPrompt) TextPrimary.copy(alpha = 0.5f) else TextPrimary,
+                fontWeight = if (isPrompt) FontWeight.Normal else FontWeight.Medium
             )
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = null
+                contentDescription = null,
+                tint = PrimaryColor
             )
         }
 
@@ -359,13 +566,23 @@ fun DropdownSelector(
             onDismissRequest = { expanded = false },
             modifier = Modifier
                 .fillMaxWidth(0.8f)
-                .heightIn(max = 168.dp)
+                .background(Color.White)
+                .heightIn(max = 240.dp)
         ) {
             items.forEach { item ->
-                DropdownMenuItem(text = { Text(item) }, onClick = {
-                    onItemSelected(item)
-                    expanded = false
-                })
+                DropdownMenuItem(
+                    text = { 
+                        Text(
+                            item, 
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = TextPrimary
+                        ) 
+                    }, 
+                    onClick = {
+                        onItemSelected(item)
+                        expanded = false
+                    }
+                )
             }
         }
     }
@@ -373,91 +590,130 @@ fun DropdownSelector(
 
 @Composable
 fun UserVerificationItem(
-    name: String, email: String, rollNumber: String? = null, // Optional for Teacher
-    onApprove: () -> Unit, onReject: () -> Unit
+    name: String,
+    email: String,
+    rollNumber: String? = null,
+    semester: String? = null,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
 ) {
-    Box(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp)
-            .border(1.dp, Color.Black, RoundedCornerShape(4.dp))
-            .background(Color(0xFFD9D9D9))
-            .padding(6.dp)
+            .padding(vertical = 6.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryColor.copy(alpha = 0.15f))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // User Info
-            Column(modifier = Modifier.weight(1f)) {
+            // User Info Stacking Vertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
-                    text = name, fontSize = 14.sp, fontWeight = FontWeight.Medium
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
                 )
 
-                rollNumber?.let {
+                if (rollNumber != null) {
                     Text(
-                        text = "Roll No: $it", fontSize = 14.sp, color = Color.DarkGray
+                        text = "Roll No: $rollNumber",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary.copy(alpha = 0.7f),
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
-                Text(
-                    buildAnnotatedString {
-                        append("Email: ")
+                if (semester != null) {
+                    Surface(
+                        color = PrimaryVariant.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "$semester Semester",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PrimaryVariant,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
 
-                        withStyle(style = SpanStyle(textDecoration = TextDecoration.Underline)) {
-                            append(email)
-                        }
-                    }, fontSize = 14.sp, color = Color.DarkGray
+                Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SecondaryColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Approve/Reject buttons
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Action Buttons
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ApprovalButton(text = "Approve", color = Color(0xFF187C1A), onClick = {
-                    onApprove()
-                })
-                ApprovalButton(text = "Reject", color = Color(0xFFCB0D0D), onClick = { onReject() })
+                IconButtonWithLabel(
+                    icon = Icons.Default.Check,
+                    label = "Approve",
+                    color = Color(0xFF4CAF50),
+                    onClick = onApprove
+                )
+                IconButtonWithLabel(
+                    icon = Icons.Default.Close,
+                    label = "Reject",
+                    color = ErrorColor,
+                    onClick = onReject
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ApprovalButton(text: String, color: Color, onClick: () -> Unit) {
-    var isClicked by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isClicked) {
-        if (isClicked) {
-            kotlinx.coroutines.delay(300) // Wait for 300ms
-            isClicked = false // Reset the state after the delay
-        }
-    }
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = Modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .background(color.copy(0.5f))
-            .clickable {
-                isClicked = true
-                onClick()
-            }
-            .border(2.dp, Color.White, CircleShape)) {
-            if (isClicked) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxSize(0.6f)
-                        .background(color, CircleShape) // Solid circle inside
-                )
-            }
+private fun IconButtonWithLabel(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.1f))
+                .clickable { onClick() }
+                .border(1.dp, color.copy(alpha = 0.3f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(20.dp)
+            )
         }
         Text(
-            text = text, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

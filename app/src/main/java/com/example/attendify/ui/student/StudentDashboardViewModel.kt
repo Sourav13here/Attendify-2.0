@@ -12,6 +12,7 @@ import com.example.attendify.data.repository.FirestoreRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -88,26 +89,24 @@ class StudentDashboardViewModel @Inject constructor(
         }
     }
 
-    private fun fetchSubjectsForStudent(student: Student) {
-        viewModelScope.launch {
-            try {
-                val subjectsData = firestoreRepo.getSubjectsByBranchAndSemester(student.branch, student.semester)
-                _subjects.value = subjectsData
+    private suspend fun fetchSubjectsForStudent(student: Student) {
+        try {
+            val subjectsData = firestoreRepo.getSubjectsByBranchAndSemester(student.branch, student.semester)
+            _subjects.value = subjectsData
 
-                val attendanceList = subjectsData.map { subject ->
-                    val percentages = firestoreRepo.getAttendancePercentages(
-                        subjectName = subject.subjectName,
-                        branch = student.branch ,
-                        semester = student.semester
-                    )
-                    val percentage = percentages[student.email] ?: 0
-                    subject to percentage
-                }
-                _subjectAttendancePairs.value = attendanceList
-
-            } catch (e: Exception) {
-                e.printStackTrace()
+            val attendanceList = subjectsData.map { subject ->
+                val percentages = firestoreRepo.getAttendancePercentages(
+                    subjectName = subject.subjectName,
+                    branch = student.branch ,
+                    semester = student.semester
+                )
+                val percentage = percentages[student.email] ?: 0
+                subject to percentage
             }
+            _subjectAttendancePairs.value = attendanceList
+
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
@@ -129,34 +128,35 @@ class StudentDashboardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val studentEmail = _student.value?.email ?: return@launch
-                Log.d("StudentVM", "Fetching attendance for subjectName=$subjectName, branch=$branch, semester=$semester, studentEmail=$studentEmail")
+                Log.d("StudentVM", "Subscribing to attendance flow for subjectName=$subjectName, studentEmail=$studentEmail")
 
-                val attendanceRecords = firestoreRepo.getAllAttendanceForStudent1(
+                _isLoading.value = true
+                firestoreRepo.getAttendanceLifeUpdates(
                     subjectName = subjectName,
                     branch = branch,
                     semester = semester,
                     studentEmail = studentEmail
-                )
+                ).collect { attendanceRecords ->
+                    Log.d("StudentVM", "Received ${attendanceRecords.size} attendance records via flow")
+                    _attendanceMap.value = attendanceRecords
 
-                Log.d("StudentVM", "Fetched attendance records: ${attendanceRecords.size}")
-                _attendanceMap.value = attendanceRecords
+                    _totalClasses.value = attendanceRecords.size
+                    _attendedClasses.value = attendanceRecords.values.count { it == 1 }
 
-                _totalClasses.value = attendanceRecords.size
-                _attendedClasses.value = attendanceRecords.values.count { it == 1 }
+                    val present = mutableListOf<String>()
+                    val absent = mutableListOf<String>()
+                    attendanceRecords.forEach { (date, status) ->
+                        if (status == 1) present.add(date)
+                        else absent.add(date)
+                    }
 
-                // ⬇️ Separate present and absent dates
-                val present = mutableListOf<String>()
-                val absent = mutableListOf<String>()
-                attendanceRecords.forEach { (date, status) ->
-                    if (status == 1) present.add(date)
-                    else absent.add(date)
+                    _presentDates.value = present
+                    _absentDates.value = absent
+                    _isLoading.value = false
                 }
-
-                _presentDates.value = present
-                _absentDates.value = absent
-
             } catch (e: Exception) {
-                Log.e("StudentVM", "Failed to fetch attendance", e)
+                Log.e("StudentVM", "Failed to subscribe to attendance updates", e)
+                _isLoading.value = false
             }
         }
     }

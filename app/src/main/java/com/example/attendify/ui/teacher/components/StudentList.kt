@@ -25,9 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.attendify.data.model.Student
 import com.example.attendify.ui.teacher.TeacherDashboardViewModel
+import com.example.attendify.ui.theme.CharcoalBlue
 import com.example.attendify.ui.theme.PrimaryColor
-import com.example.attendify.ui.theme.PrimaryVariant
-import com.example.attendify.ui.theme.TextOnPrimary
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 
 @Composable
 fun StudentList(
@@ -42,49 +46,40 @@ fun StudentList(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(8.dp)
-            .border(1.dp, Color.Gray)
+            .padding(top = 8.dp)
+            .background(
+                color = Color.White.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+            )
+            .padding(16.dp)
     ) {
-        // Header Row
+        // Simple Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PrimaryColor)
-                .padding(8.dp),
+                .padding(bottom = 16.dp, start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Roll No",
+                text = "Student List",
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier.width(120.dp), color = TextOnPrimary
+                color = CharcoalBlue
             )
-
-            Text(
-                text = "Student Name",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .width(160.dp), color = TextOnPrimary
-            )
-
-            Text(
-                text = "P",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .width(30.dp),
-                textAlign = TextAlign.Center, color = TextOnPrimary
-            )
-
-            Text(
-                text = "A",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier.width(30.dp),
-                textAlign = TextAlign.Center, color = TextOnPrimary
-            )
+            
+            Surface(
+                color = PrimaryColor.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "${students.size} Total",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PrimaryColor,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         // Content
@@ -94,6 +89,8 @@ fun StudentList(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
+           // val itemWidthPx = screenWidthPx / 4 // Show more items or smaller items
+           // val centerOffset = (screenWidthPx / 2) - (itemWidthPx / 2)
                     CircularProgressIndicator(
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(24.dp)

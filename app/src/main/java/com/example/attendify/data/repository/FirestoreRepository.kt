@@ -7,6 +7,9 @@ import com.example.attendify.data.model.Student
 import com.example.attendify.data.model.Subject
 import com.example.attendify.data.model.Teacher
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
@@ -152,8 +155,20 @@ class FirestoreRepository @Inject constructor(
     }
 
     fun addSubject(subject: Subject, onSuccess: () -> Unit, onFailure: (Exception) -> Unit) {
-        db.collection("Subjects")
-            .add(subject)
+        val docRef = db.collection("Subjects").document()
+        val subjectWithId = subject.copy(uid = docRef.id)
+        docRef.set(subjectWithId)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it) }
+    }
+
+    fun updateSubject(subject: Subject, onSuccess: () -> Unit, onFailure: (Exception) -> Unit) {
+        if (subject.uid.isBlank()) {
+            onFailure(Exception("Subject UID is missing"))
+            return
+        }
+        db.collection("Subjects").document(subject.uid)
+            .set(subject)
             .addOnSuccessListener { onSuccess() }
             .addOnFailureListener { onFailure(it) }
     }
@@ -167,7 +182,9 @@ class FirestoreRepository @Inject constructor(
             .whereEqualTo("createdBy", teacherEmail)
             .get()
             .addOnSuccessListener { snapshot ->
-                val subjects = snapshot.toObjects(Subject::class.java)
+                val subjects = snapshot.documents.mapNotNull { doc ->
+                    doc.toObject(Subject::class.java)?.copy(uid = doc.id)
+                }
                 onSuccess(subjects)
             }
             .addOnFailureListener { onFailure(it) }
@@ -183,6 +200,22 @@ class FirestoreRepository @Inject constructor(
             .whereEqualTo("isVerified", false)
             .whereEqualTo("branch", branch)
             .whereEqualTo("semester", semester)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val students = snapshot.toObjects(Student::class.java)
+                onResult(students)
+            }
+    }
+
+    fun getUnverifiedStudentsByBranch(branch: String, onResult: (List<Student>) -> Unit) {
+        if (branch.isBlank()) {
+            onResult(emptyList())
+            return
+        }
+
+        db.collection("Student")
+            .whereEqualTo("isVerified", false)
+            .whereEqualTo("branch", branch)
             .get()
             .addOnSuccessListener { snapshot ->
                 val students = snapshot.toObjects(Student::class.java)
@@ -417,6 +450,38 @@ class FirestoreRepository @Inject constructor(
         }
     }
 
+
+    fun getAttendanceLifeUpdates(
+        subjectName: String,
+        branch: String,
+        semester: String,
+        studentEmail: String
+    ): Flow<Map<String, Int>> = callbackFlow {
+        val docRef = db.collection("Attendance")
+            .document(branch)
+            .collection(semester)
+            .document(subjectName)
+            .collection("students")
+            .document(studentEmail)
+
+        val listener = docRef.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+
+            val dateMap = snapshot?.get("date") as? Map<*, *>
+            val result = dateMap?.mapNotNull { (key, value) ->
+                val date = key as? String
+                val status = (value as? Long)?.toInt()
+                if (date != null && status != null) date to status else null
+            }?.toMap() ?: emptyMap()
+
+            trySend(result)
+        }
+
+        awaitClose { listener.remove() }
+    }
 
     suspend fun getAllAttendanceForStudent1(
         subjectName: String,

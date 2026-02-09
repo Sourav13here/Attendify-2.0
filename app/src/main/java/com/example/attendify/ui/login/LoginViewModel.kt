@@ -38,6 +38,9 @@ class LoginViewModel @Inject constructor(
     private val _passwordResetMessage2 = MutableStateFlow<String?>(null)
     val passwordResetMessage2: StateFlow<String?> = _passwordResetMessage2
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     fun login(email: String, password: String) {
         when {
             email.isBlank() -> {
@@ -62,12 +65,15 @@ class LoginViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _isLoading.value = true
             val result = authRepo.logIn(email, password)
             result.fold(
                 onSuccess = {
                     checkUserAndNavigate()
+                    _isLoading.value = false
                 },
                 onFailure = { e ->
+                    _isLoading.value = false
                     val message = when ((e as? FirebaseAuthException)?.errorCode) {
                         "ERROR_USER_NOT_FOUND" -> "No account found with this email"
                         "ERROR_WRONG_PASSWORD" -> "Incorrect password"

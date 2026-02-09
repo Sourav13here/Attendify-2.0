@@ -39,6 +39,7 @@ fun AppScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable (() -> Unit)? = null,
     titleTextStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    containerColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable (PaddingValues) -> Unit
 ) {
 
@@ -57,6 +58,7 @@ fun AppScaffold(
 //        )
 //    }
     Scaffold(
+        containerColor = containerColor,
         topBar = {
             CenterAlignedTopAppBar(
                 modifier = Modifier.statusBarsPadding().background(Color.White),

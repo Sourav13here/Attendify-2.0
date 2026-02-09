@@ -8,11 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Password
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.sharp.Email
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +38,7 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
 
     val loginError by viewModel.loginError.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val navigateToStudent by viewModel.navigateToStudentDashboard.collectAsState()
     val navigateToTeacher by viewModel.navigateToTeacherDashboard.collectAsState()
     val navigateToStatus by viewModel.navigateToStatus.collectAsState()
@@ -94,7 +92,7 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
                 },
                 label = "Email",
                 modifier = Modifier.customOutlinedTextField(),
-                leadingIcon =Icons.Outlined.Email
+                leadingIcon = Icons.Outlined.Email
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -117,7 +115,7 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y=(-10).dp)
-                    .padding(top = 0.dp, bottom = 2.dp, end = 6.dp), // moved slightly up
+                    .padding(top = 0.dp, bottom = 2.dp, end = 6.dp),
                 horizontalArrangement = Arrangement.End
             ) {
                 CustomTextButton(
@@ -126,15 +124,15 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
                 )
             }
 
-            // Error message in fixed height box
             // Error message with reserved height and smooth fade-in
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(24.dp), // Reserve space
-                contentAlignment = Alignment.Center
+                    .height(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = loginError != null,
                     enter = fadeIn(),
                     exit = fadeOut()
@@ -143,7 +141,7 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
                         text = loginError ?: "",
                         color = Color.Red,
                         fontSize = 14.sp,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -151,10 +149,16 @@ fun UserLoginInfoCard(viewModel: LoginViewModel, navController: NavController) {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Login button (static position)
-            CustomButton(text = "Login", action = {
-                viewModel.login(email.trim(), password)
-            })
+            // Login button
+            CustomButton(
+                text = "Login",
+                isLoadingIcon = isLoading,
+                action = {
+                    if (!isLoading) {
+                        viewModel.login(email.trim(), password)
+                    }
+                }
+            )
 
             // Forgot password dialog
             if (showForgotPasswordDialog) {

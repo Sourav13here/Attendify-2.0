@@ -25,10 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.attendify.data.model.Student
 import com.example.attendify.ui.teacher.TeacherDashboardViewModel
-import com.example.attendify.ui.theme.CardColour
-import com.example.attendify.ui.theme.CharcoalBlue
-import com.example.attendify.ui.theme.DarkGreen
-import com.example.attendify.ui.theme.DarkRed
+import com.example.attendify.ui.theme.*
+import com.example.attendify.ui.theme.PrimaryColor
+import androidx.compose.foundation.BorderStroke
 import org.intellij.lang.annotations.JdkConstants.HorizontalAlignment
 import java.text.SimpleDateFormat
 import java.util.*
@@ -71,97 +70,108 @@ fun StudentListItems(
         )
     }
 
+    fun handleAttendanceChange(
+        newStatus: Int,
+        selectedDate: String,
+        onAttendanceMarked: (Int) -> Unit,
+        onShowConfirm: () -> Unit,
+        setPendingStatus: (Int) -> Unit,
+        setIsPresent: (Int) -> Unit
+    ) {
+        if (isPastDate(selectedDate)) {
+            setPendingStatus(newStatus)
+            onShowConfirm()
+        } else {
+            setIsPresent(newStatus)
+            onAttendanceMarked(newStatus)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val boxSize = maxWidth * 0.12f
 
-        Row(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (index % 2 == 0) Color(0xFFF5F5F5) else Color.White)
-                .padding(4.dp)
-                .height(72.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(vertical = 6.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = if (isPresent != -1) BorderStroke(
+                1.dp,
+                if (isPresent == 1) DarkGreen.copy(alpha = 0.3f) else DarkRed.copy(alpha = 0.3f)
+            ) else null
         ) {
-            val maxVisibleChars = 12
-            val rollNoDisplay = if (student.rollNumber.length > maxVisibleChars) {
-                "…${student.rollNumber.takeLast(maxVisibleChars)}"
-            } else {
-                student.rollNumber
-            }
-
-            Text(
-                text = rollNoDisplay,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier.width(120.dp)
-                    .clickable {
-                        showDetailsDialog=true
-                    },
-                overflow = TextOverflow.Clip,
-                softWrap = false
-            )
-
-
-            Text(
-                text = student.name.uppercase(),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
                 modifier = Modifier
-                    .weight(0.45f)
-                    .clickable { showDetailsDialog = true }
-            )
-
-            Spacer(Modifier.weight(0.05f))
-
-            // Present Button
-            Box(
-                modifier = Modifier
-                    .size(boxSize).clip(RoundedCornerShape(16.dp))
-                    .background(if (isPresent == 1) DarkGreen else Color(0xFFC8E6C9))
-                    .clickable {
-                        val newStatus = if (isPresent == 1) -1 else 1
-                        if (isPastDate(selectedDate)) {
-                            pendingStatus = newStatus
-                            showConfirmDialog = true
-                        } else {
-                            isPresent = newStatus
-                            onAttendanceMarked(newStatus)
-                        }
-                    },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isPresent == 1) {
-                    Icon(Icons.Filled.Check, contentDescription = "Present", tint = Color.White)
+                // Student Info
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { showDetailsDialog = true }
+                ) {
+                    Text(
+                        text = student.rollNumber,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = PrimaryColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = student.name.uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CharcoalBlue,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-            }
 
-            Spacer(modifier = Modifier.width(4.dp))
-
-            // Absent Button
-            Box(
-                modifier = Modifier
-                    .size(boxSize).clip(RoundedCornerShape(16.dp))
-                    .background(if (isPresent == 0) DarkRed else Color(0xFFFFCDD2))
-                    .clickable {
-                        val newStatus = if (isPresent == 0) -1 else 0
-                        if (isPastDate(selectedDate)) {
-                            pendingStatus = newStatus
-                            showConfirmDialog = true
-                            Log.e("selectedDate", "true items")
-                        } else {
-                            isPresent = newStatus
-                            onAttendanceMarked(newStatus)
-                            Log.e("selectedDate", "false items")
-
+                // Attendance Controls
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Present Button
+                    AttendanceToggle(
+                        isSelected = isPresent == 1,
+                        activeColor = DarkGreen,
+                        icon = Icons.Filled.Check,
+                        label = "P",
+                        onClick = {
+                            val newStatus = if (isPresent == 1) -1 else 1
+                            handleAttendanceChange(
+                                newStatus,
+                                selectedDate,
+                                onAttendanceMarked,
+                                { showConfirmDialog = true },
+                                { pendingStatus = it },
+                                { isPresent = it }
+                            )
                         }
-                    }
-                    ,
-                contentAlignment = Alignment.Center
-            ) {
-                if (isPresent == 0) {
-                    Icon(Icons.Filled.Close, contentDescription = "Absent", tint = Color.White)
+                    )
+
+                    // Absent Button
+                    AttendanceToggle(
+                        isSelected = isPresent == 0,
+                        activeColor = DarkRed,
+                        icon = Icons.Filled.Close,
+                        label = "A",
+                        onClick = {
+                            val newStatus = if (isPresent == 0) -1 else 0
+                            handleAttendanceChange(
+                                newStatus,
+                                selectedDate,
+                                onAttendanceMarked,
+                                { showConfirmDialog = true },
+                                { pendingStatus = it },
+                                { isPresent = it }
+                            )
+                        }
+                    )
                 }
             }
         }
@@ -334,11 +344,6 @@ fun StudentListItems(
             modifier = Modifier.padding(16.dp)
         )
     }
-
-
-
-
-    // Confirm Edit Dialog for Past Date
     if (showConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
@@ -364,6 +369,44 @@ fun StudentListItems(
         )
     }
 }
+
+@Composable
+fun AttendanceToggle(
+    isSelected: Boolean,
+    activeColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) activeColor else activeColor.copy(alpha = 0.1f),
+        border = if (!isSelected) BorderStroke(1.dp, activeColor.copy(alpha = 0.2f)) else null
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isSelected) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = activeColor
+                )
+            }
+        }
+    }
+}
+
+
+
 
 fun isPastDate(selectedDate: String): Boolean {
     return try {

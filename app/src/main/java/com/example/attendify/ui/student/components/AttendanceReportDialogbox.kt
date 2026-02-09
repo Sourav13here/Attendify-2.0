@@ -1,6 +1,7 @@
 package com.example.attendify.ui.student.components
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import com.example.attendify.ui.theme.TextOnPrimary
 @Composable
 fun AttendanceDetailsDialog(
     combinedMap: Map<String, Int>,
+    localAttendanceMap: Map<String, Int> = emptyMap(),
     onDismiss: () -> Unit
 ) {
     val dateFormatterInput = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -208,12 +210,23 @@ fun AttendanceDetailsDialog(
                                 dateStr
                             }
 
+                            val isPredicted = localAttendanceMap.containsKey(dateStr)
+                            
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 2.dp)
+                                    .then(
+                                        if (isPredicted) {
+                                            Modifier.border(
+                                                1.dp,
+                                                if (status == 1) Color(0xFF2E7D32) else Color(0xFFD32F2F),
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                        } else Modifier
+                                    ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (status == 1) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                                    containerColor = if (isPredicted) Color.Transparent else (if (status == 1) Color(0xFFE8F5E9) else Color(0xFFFFEBEE))
                                 ),
                                 shape = RoundedCornerShape(8.dp)
                             ) {

@@ -47,22 +47,38 @@ class TeacherDashboardViewModel @Inject constructor(
     }
 
     fun deleteSubject(subject: Subject, context: Context) {
+        if (subject.uid.isBlank()) {
+            Toast.makeText(context, "Cannot delete: Subject ID missing", Toast.LENGTH_SHORT).show()
+            return
+        }
         viewModelScope.launch {
             try {
-//                firestoreRepo.deleteSubject(subject.subjectCode
-//                    onSuccess = {
-//                        Toast.makeText(context, "Subject deleted", Toast.LENGTH_SHORT).show()
-//                        loadSubjects(authRepo.getCurrentUser()?.email ?: "")
-//                    },
-//                    onFailure = {
-//                        Toast.makeText(context, "Failed to delete subject", Toast.LENGTH_SHORT).show()
-//                    }
-//                )
+                firestoreRepo.deleteSubject(subject.uid)
+                Toast.makeText(context, "Subject deleted", Toast.LENGTH_SHORT).show()
+                fetchTeacherData() // Refresh list
             } catch (e: Exception) {
                 e.printStackTrace()
-                Toast.makeText(context, "Failed to delete subject", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Failed to delete subject: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    fun updateSubject(teacherEmail: String, subject: Subject, context: Context) {
+        if (subject.subjectName.isBlank() || subject.subjectCode.isBlank()) {
+            Toast.makeText(context, "All fields are mandatory", Toast.LENGTH_SHORT).show()
+            return
+        }
+        firestoreRepo.updateSubject(
+            subject = subject,
+            onSuccess = { 
+                Toast.makeText(context, "Subject updated successfully", Toast.LENGTH_SHORT).show()
+                loadSubjects(teacherEmail) 
+            },
+            onFailure = { 
+                it.printStackTrace()
+                Toast.makeText(context, "Failed to update subject", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 
     fun downloadAttendanceReport(

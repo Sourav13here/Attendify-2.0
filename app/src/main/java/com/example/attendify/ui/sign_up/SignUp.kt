@@ -80,6 +80,7 @@ fun SignUp(navController: NavController, viewModel: SignUpViewModel) {
     )
 
     val navigateToVerification by viewModel.navigateToVerification.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
 
     LaunchedEffect(navigateToVerification) {
         if (navigateToVerification) {
@@ -264,17 +265,20 @@ fun SignUp(navController: NavController, viewModel: SignUpViewModel) {
                         ) {
                             CustomButton(
                                 text = "Register",
+                                isLoadingIcon = isLoading,
                                 action = {
-                                    viewModel.createAccount(
-                                        context,
-                                        username,
-                                        email,
-                                        password,
-                                        accountType,
-                                        branch,
-                                        semester,
-                                        rollno
-                                    )
+                                    if (!isLoading) {
+                                        viewModel.createAccount(
+                                            context,
+                                            username,
+                                            email,
+                                            password,
+                                            accountType,
+                                            branch,
+                                            semester,
+                                            rollno
+                                        )
+                                    }
                                 }
                             )
                         }

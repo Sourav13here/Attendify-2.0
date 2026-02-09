@@ -9,9 +9,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+
+import com.example.attendify.ui.theme.CharcoalBlue
+import com.example.attendify.ui.theme.PrimaryColor
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -26,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.attendify.R
 import com.example.attendify.ui.theme.SecondaryColor
-import com.example.attendify.ui.theme.SurfaceColor
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -41,7 +48,7 @@ fun ScrollableDateSelectionRow(
     val todayFullDate = getCurrentFullDate()
 
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val itemWidth = screenWidth / 3
+    val itemWidth = screenWidth / 4
 
     val todayIndex = daysInMonth.indexOfFirst {
         val fullDate = String.format("%02d", it) + " " + currentMonth
@@ -62,10 +69,16 @@ fun ScrollableDateSelectionRow(
     val firstIndex = listState.firstVisibleItemIndex
     val scrollBarWidth = screenWidth / (totalItems / visibleItems.toFloat()).coerceAtLeast(1f)
 
-    Column {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            state = listState
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(daysInMonth) { date ->
                 val dateString = String.format("%02d", date)
@@ -74,59 +87,54 @@ fun ScrollableDateSelectionRow(
                 val isToday = fullDate == todayFullDate
                 val isSelectedDate = dateString == selectedDate
 
-                Box(
+                Card(
                     modifier = Modifier
-                        .width(itemWidth)
-                        .padding(4.dp)
-                        .border(
-                            BorderStroke(2.dp, if (isToday) SecondaryColor else Color.Transparent),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .background(
-                            if (isSelectedDate) SurfaceColor.copy(0.4f) else Color.Transparent,
-                            RoundedCornerShape(16.dp)
-                        )
+                        .width(65.dp)
+                        .height(85.dp)
                         .clickable { onDateSelected(dateString) },
-                    contentAlignment = Alignment.Center
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSelectedDate) PrimaryColor else Color.White
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = if (isSelectedDate) 4.dp else 1.dp
+                    ),
+                    border = if (isToday && !isSelectedDate) 
+                        BorderStroke(2.dp, PrimaryColor.copy(alpha = 0.5f)) 
+                    else null
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         Text(
-                            text = dayOfWeek,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Light,
-                            color = if (isSelectedDate) Color.Black else Color.Gray
+                            text = dayOfWeek.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelectedDate) Color.White.copy(alpha = 0.8f) else Color.Gray
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = dateString,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelectedDate) Color.Black else Color.Gray
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelectedDate) Color.White else CharcoalBlue
                         )
+                        if (isToday) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .size(4.dp)
+                                    .background(
+                                        if (isSelectedDate) Color.White else PrimaryColor,
+                                        CircleShape
+                                    )
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        // Scrollbar under LazyRow
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .background(Color.LightGray.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset {
-                        val fraction = if (totalItems > visibleItems) {
-                            (firstIndex / (totalItems - visibleItems).toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-                        IntOffset((fraction * (screenWidth - scrollBarWidth).toPx()).toInt(), 0)
-                    }
-                    .width(scrollBarWidth)
-                    .fillMaxHeight()
-                    .background(Color.Blue, RoundedCornerShape(4.dp))
-            )
         }
     }
 }

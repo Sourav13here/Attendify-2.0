@@ -200,17 +200,36 @@ class VerificationViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            Log.d("VerificationViewModel", "Fetching users: accountType=$accountType, branch=$branch, semester=$semester")
-            if (accountType == "student") {
-                firestoreRepository.getUnverifiedStudents(branch, semester) {
-                    _unverifiedStudents.value = it
-                    Log.d("VerificationViewModel", "Fetched ${it.size} unverified students")
+            _isLoading.value = true
+            try {
+                Log.d("VerificationViewModel", "Fetching users: accountType=$accountType, branch=$branch, semester=$semester")
+                if (accountType == "student") {
+                    val students = suspendCancellableCoroutine<List<Student>> { cont ->
+                        if (semester.isBlank()) {
+                            firestoreRepository.getUnverifiedStudentsByBranch(branch) {
+                                cont.resume(it, onCancellation = null)
+                            }
+                        } else {
+                            firestoreRepository.getUnverifiedStudents(branch, semester) {
+                                cont.resume(it, onCancellation = null)
+                            }
+                        }
+                    }
+                    _unverifiedStudents.value = students
+                    Log.d("VerificationViewModel", "Fetched ${students.size} unverified students")
+                } else {
+                    val teachers = suspendCancellableCoroutine<List<Teacher>> { cont ->
+                        firestoreRepository.getUnverifiedTeachers(branch) {
+                            cont.resume(it, onCancellation = null)
+                        }
+                    }
+                    _unverifiedTeachers.value = teachers
+                    Log.d("VerificationViewModel", "Fetched ${teachers.size} unverified teachers")
                 }
-            } else {
-                firestoreRepository.getUnverifiedTeachers(branch) {
-                    _unverifiedTeachers.value = it
-                    Log.d("VerificationViewModel", "Fetched ${it.size} unverified teachers")
-                }
+            } catch (e: Exception) {
+                Log.e("VerificationViewModel", "Error fetching users", e)
+            } finally {
+                _isLoading.value = false
             }
         }
     }
@@ -224,6 +243,39 @@ class VerificationViewModel @Inject constructor(
                 true
             )
             fetchUnverifiedUsers(accountType, currentBranch, currentSemester) // re-fetch
+            computeUnverifiedCounts()
+        }
+    }
+
+    fun approveAllUsers(accountType: String) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                val list = if (accountType == "student") _unverifiedStudents.value else _unverifiedTeachers.value
+                val collectionName = if (accountType == "student") "Student" else "Teacher"
+                
+                coroutineScope {
+                    list.map { user ->
+                        val uid = when (user) {
+                            is Student -> user.uid
+                            is Teacher -> user.uid
+                            else -> ""
+                        }
+                        if (uid.isNotEmpty()) {
+                            async {
+                                firestoreRepository.updateIsVerified(uid, collectionName, true)
+                            }
+                        } else null
+                    }.filterNotNull().awaitAll()
+                }
+                
+                fetchUnverifiedUsers(accountType, currentBranch, currentSemester) // re-fetch
+                computeUnverifiedCounts() // re-compute counts
+            } catch (e: Exception) {
+                Log.e("VerificationViewModel", "Error approving all users", e)
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 
@@ -234,6 +286,7 @@ class VerificationViewModel @Inject constructor(
                 if (accountType == "student") "Student" else "Teacher"
             )
             fetchUnverifiedUsers(accountType, currentBranch, currentSemester) // re-fetch
+            computeUnverifiedCounts()
         }
     }
 
@@ -292,51 +345,56 @@ class VerificationViewModel @Inject constructor(
         val semesters = Constants.SEMESTERS
 
         viewModelScope.launch {
-            // Compute student counts (by branch and semester)
-            val studentCounts = coroutineScope {
-                branches.flatMap { branch ->
-                    semesters.map { semester ->
+            _isLoading.value = true
+            try {
+                // Compute student counts (by branch and semester)
+                val studentCounts = coroutineScope {
+                    branches.flatMap { branch ->
+                        semesters.map { semester ->
+                            async {
+                                val students = suspendCancellableCoroutine<List<Student>> { cont ->
+                                    firestoreRepository.getUnverifiedStudents(branch, semester) {
+                                        cont.resume(it, onCancellation = null)
+                                    }
+                                }
+
+                                UnverifiedCount(
+                                    branch = branch,
+                                    semester = semester,
+                                    count = students.size,
+                                    type = "student"
+                                )
+                            }
+                        }
+                    }.awaitAll()
+                }
+
+                // Compute teacher counts (by branch only)
+                val teacherCounts = coroutineScope {
+                    branches.map { branch ->
                         async {
-                            val students = suspendCancellableCoroutine<List<Student>> { cont ->
-                                firestoreRepository.getUnverifiedStudents(branch, semester) {
+                            val teachers = suspendCancellableCoroutine<List<Teacher>> { cont ->
+                                firestoreRepository.getUnverifiedTeachers(branch) {
                                     cont.resume(it, onCancellation = null)
                                 }
                             }
 
                             UnverifiedCount(
                                 branch = branch,
-                                semester = semester,
-                                count = students.size,
-                                type = "student"
+                                semester = "",  // no semester for teachers
+                                count = teachers.size,
+                                type = "teacher"
                             )
                         }
-                    }
-                }.awaitAll()
+                    }.awaitAll()
+                }
+                _studentUnverifiedCounts.value = studentCounts
+                _teacherUnverifiedCounts.value = teacherCounts
+            } catch (e: Exception) {
+                Log.e("VerificationViewModel", "Error computing counts", e)
+            } finally {
+                _isLoading.value = false
             }
-
-            // Compute teacher counts (by branch only)
-            val teacherCounts = coroutineScope {
-                branches.map { branch ->
-                    async {
-                        val teachers = suspendCancellableCoroutine<List<Teacher>> { cont ->
-                            firestoreRepository.getUnverifiedTeachers(branch) {
-                                cont.resume(it, onCancellation = null)
-                            }
-                        }
-
-                        UnverifiedCount(
-                            branch = branch,
-                            semester = "",  // no semester for teachers
-                            count = teachers.size,
-                            type = "teacher"
-                        )
-                    }
-                }.awaitAll()
-            }
-            _studentUnverifiedCounts.value = studentCounts
-            _teacherUnverifiedCounts.value = teacherCounts
-
-
         }
     }
 

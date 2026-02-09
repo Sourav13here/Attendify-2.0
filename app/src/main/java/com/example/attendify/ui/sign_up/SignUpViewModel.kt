@@ -22,6 +22,9 @@ class SignUpViewModel @Inject constructor(
     private val _navigateToVerification = MutableStateFlow(false)
     val navigateToVerification: StateFlow<Boolean> = _navigateToVerification.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     fun createAccount(
         context: Context,
         username: String,
@@ -41,6 +44,7 @@ class SignUpViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _isLoading.value = true
             val result = authRepo.signUp(email, password)
 
             if (result.isSuccess) {
@@ -59,6 +63,7 @@ class SignUpViewModel @Inject constructor(
                     isHod = isHod,
                     isVerified = false,
                     onSuccess = {
+                        _isLoading.value = false
                         Toast.makeText(
                             context,
                             "Account created successfully. Please verify your email.",
@@ -67,10 +72,12 @@ class SignUpViewModel @Inject constructor(
                         _navigateToVerification.value = true
                     },
                     onFailure = { e ->
+                        _isLoading.value = false
                         Toast.makeText(context, "Failed to store user data: ${e.message}", Toast.LENGTH_SHORT).show()
                     }
                 )
             } else {
+                _isLoading.value = false
                 Toast.makeText(context, result.exceptionOrNull()?.message ?: "Signup failed", Toast.LENGTH_SHORT).show()
             }
         }
