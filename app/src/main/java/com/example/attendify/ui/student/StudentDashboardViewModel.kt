@@ -17,11 +17,21 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.lang.reflect.Type
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 @HiltViewModel
 class StudentDashboardViewModel @Inject constructor(
     val authRepo: AuthRepository,
-    private val firestoreRepo: FirestoreRepository
+    private val firestoreRepo: FirestoreRepository,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
+    private val gson = Gson()
+    private val prefs = context.getSharedPreferences("student_dashboard_cache", Context.MODE_PRIVATE)
+
     private val _student = mutableStateOf<Student?>(null)
     val student = _student
 
@@ -43,32 +53,52 @@ class StudentDashboardViewModel @Inject constructor(
 
 
     init {
+        loadCache()
         fetchStudentData()
     }
 
-//    fun loadStudentAttendance(branch: String, semester: String) {
-//        val email = authRepo.getCurrentUser()?.email ?: return
-//        viewModelScope.launch {
-//            try {
-//                val allAttendance = firestoreRepo.getAllAttendanceForStudent1(email, branch, semester)
-//                val present = mutableListOf<String>()
-//                val absent = mutableListOf<String>()
-//
-//                allAttendance.forEach { attendance ->
-//                    when (attendance.status) {
-//                        1 -> present.add(attendance.date)
-//                        0 -> absent.add(attendance.date)
-//                    }
-//                }
-//
-//                _presentDates.value = present
-//                _absentDates.value = absent
-//
-//            } catch (e: Exception) {
-//                e.printStackTrace()
-//            }
-//        }
-//    }
+    private fun loadCache() {
+        try {
+            val studentJson = prefs.getString("cached_student", null)
+            if (studentJson != null) {
+                _student.value = gson.fromJson(studentJson, Student::class.java)
+            }
+
+            val pairsJson = prefs.getString("cached_subjects_attendance", null)
+            if (pairsJson != null) {
+                val wrappedArray: Array<PairWrapper>? = gson.fromJson(pairsJson, Array<PairWrapper>::class.java)
+                if (wrappedArray != null) {
+                    val mappedList: List<Pair<Subject, Int>> = wrappedArray.map { w: PairWrapper -> 
+                        Pair<Subject, Int>(w.subject, w.attendance) 
+                    }
+                    _subjectAttendancePairs.value = mappedList
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("StudentDashboardVM", "Failed to load cache", e)
+        }
+    }
+
+    private fun saveCache() {
+        try {
+            val studentJson = gson.toJson(_student.value)
+            val wrappedList = _subjectAttendancePairs.value.map { PairWrapper(it.first, it.second) }
+            val pairsJson = gson.toJson(wrappedList)
+
+            prefs.edit().apply {
+                putString("cached_student", studentJson)
+                putString("cached_subjects_attendance", pairsJson)
+                apply()
+            }
+        } catch (e: Exception) {
+            Log.e("StudentDashboardVM", "Failed to save cache", e)
+        }
+    }
+
+    // Helper class for Pair serialization
+    private data class PairWrapper(val subject: Subject, val attendance: Int) {
+        fun toPair() = Pair(subject, attendance)
+    }
 
     fun fetchStudentData() {
         val userId = authRepo.getCurrentUser()?.uid
@@ -80,6 +110,7 @@ class StudentDashboardViewModel @Inject constructor(
                 val studentData = firestoreRepo.getStudentDetails(userId)
                 _student.value = studentData
                 fetchSubjectsForStudent(studentData)
+                saveCache()
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -104,6 +135,7 @@ class StudentDashboardViewModel @Inject constructor(
                 subject to percentage
             }
             _subjectAttendancePairs.value = attendanceList
+            saveCache()
 
         } catch (e: Exception) {
             e.printStackTrace()
@@ -120,6 +152,8 @@ class StudentDashboardViewModel @Inject constructor(
     val attendedClasses = _attendedClasses
 
 
+    private var _lastSubjectName: String? = null
+
     fun fetchAttendanceForSubject(
         subjectName: String,
         branch: String,
@@ -128,6 +162,17 @@ class StudentDashboardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val studentEmail = _student.value?.email ?: return@launch
+                
+                // If switching subjects, clear current states immediately
+                if (_lastSubjectName != subjectName) {
+                    _attendanceMap.value = emptyMap()
+                    _totalClasses.value = 0
+                    _attendedClasses.value = 0
+                    _presentDates.value = emptyList()
+                    _absentDates.value = emptyList()
+                }
+                _lastSubjectName = subjectName
+
                 Log.d("StudentVM", "Subscribing to attendance flow for subjectName=$subjectName, studentEmail=$studentEmail")
 
                 _isLoading.value = true

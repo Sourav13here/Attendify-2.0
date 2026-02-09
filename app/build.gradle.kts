@@ -104,6 +104,7 @@ dependencies {
 //excel
     implementation (libs.poi)
     implementation (libs.poi.ooxml)
+    implementation (libs.gson)
 
 
 }
